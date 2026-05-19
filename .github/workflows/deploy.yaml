@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   deploy:
-    name: Deploy to EKS via Helm
+    name: Terraform Plan & Apply
     runs-on: ubuntu-latest
 
     steps:
@@ -23,43 +23,27 @@ jobs:
           role-to-assume: ${{ secrets.AWS_ROLE_ARN }}
           aws-region: eu-west-2
 
-      - name: Install kubectl
-        uses: azure/setup-kubectl@v3
+      - name: Setup Terraform
+        uses: hashicorp/setup-terraform@v3
         with:
-          version: 'v1.32.0'
+          terraform_version: 1.7.0
 
-      - name: Install Helm
-        uses: azure/setup-helm@v3
-        with:
-          version: 'v3.14.0'
+      - name: Terraform Init
+        run: terraform init
 
-      - name: Update kubeconfig
-        run: |
-          aws eks update-kubeconfig \
-            --region eu-west-2 \
-            --name sre-portfolio-cluster
+      - name: Terraform Format Check
+        run: terraform fmt -check
 
-      - name: Add Helm repositories
-        run: |
-          helm repo add prometheus-community \
-            https://prometheus-community.github.io/helm-charts
-          helm repo update
+      - name: Terraform Validate
+        run: terraform validate
 
-      - name: Create monitoring namespace
-        run: |
-          kubectl create namespace monitoring --dry-run=client -o yaml | \
-          kubectl apply -f -
+      - name: Terraform Plan
+        run: terraform plan -out=tfplan
+        env:
+          TF_VAR_grafana_admin_password: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}
 
-      - name: Deploy kube-prometheus-stack
-        run: |
-          helm upgrade --install kube-prometheus-stack \
-            prometheus-community/kube-prometheus-stack \
-            --namespace monitoring \
-            --values values/kube-prometheus-stack.yaml \
-            --wait \
-            --timeout 10m
-
-      - name: Verify deployment
-        run: |
-          kubectl get pods -n monitoring
-          kubectl get svc -n monitoring
+      - name: Terraform Apply
+        if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+        run: terraform apply -auto-approve tfplan
+        env:
+          TF_VAR_grafana_admin_password: ${{ secrets.GRAFANA_ADMIN_PASSWORD }}

@@ -1,6 +1,3 @@
-# -----------------------------------------------
-# Prometheus
-# -----------------------------------------------
 prometheus:
   prometheusSpec:
     retention: 7d
@@ -11,8 +8,6 @@ prometheus:
       limits:
         memory: "512Mi"
         cpu: "200m"
-
-    # SLO recording rules
     additionalScrapeConfigs:
       - job_name: 'kubernetes-pods'
         kubernetes_sd_configs:
@@ -31,12 +26,8 @@ prometheus:
             replacement: $1:$2
             target_label: __address__
 
-# -----------------------------------------------
-# Grafana
-# -----------------------------------------------
 grafana:
-  adminPassword: "sre-portfolio-admin"
-
+  adminPassword: "${grafana_admin_password}"
   resources:
     requests:
       memory: "128Mi"
@@ -44,8 +35,6 @@ grafana:
     limits:
       memory: "256Mi"
       cpu: "200m"
-
-  # Pre-built dashboards
   dashboardProviders:
     dashboardproviders.yaml:
       apiVersion: 1
@@ -58,27 +47,20 @@ grafana:
           editable: true
           options:
             path: /var/lib/grafana/dashboards/sre-dashboards
-
   dashboards:
     sre-dashboards:
-      # Kubernetes cluster overview
       kubernetes-cluster:
         gnetId: 7249
         revision: 1
         datasource: Prometheus
-
-      # Node metrics
       node-exporter:
         gnetId: 1860
         revision: 37
         datasource: Prometheus
-
-      # SLO dashboard
       slo-dashboard:
         gnetId: 14981
         revision: 1
         datasource: Prometheus
-
   datasources:
     datasources.yaml:
       apiVersion: 1
@@ -89,9 +71,6 @@ grafana:
           isDefault: true
           editable: true
 
-# -----------------------------------------------
-# Alertmanager
-# -----------------------------------------------
 alertmanager:
   alertmanagerSpec:
     resources:
@@ -101,7 +80,6 @@ alertmanager:
       limits:
         memory: "128Mi"
         cpu: "100m"
-
   config:
     global:
       resolve_timeout: 5m
@@ -134,21 +112,12 @@ alertmanager:
           severity: 'warning'
         equal: ['alertname']
 
-# -----------------------------------------------
-# Node Exporter — scrapes EC2 node metrics
-# -----------------------------------------------
 nodeExporter:
   enabled: true
 
-# -----------------------------------------------
-# kube-state-metrics — scrapes Kubernetes metrics
-# -----------------------------------------------
 kubeStateMetrics:
   enabled: true
 
-# -----------------------------------------------
-# Default alerts — keep the built in SLO alerts
-# -----------------------------------------------
 defaultRules:
   create: true
   rules:
