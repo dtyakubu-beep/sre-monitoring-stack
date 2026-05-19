@@ -14,7 +14,9 @@ resource "helm_release" "kube_prometheus_stack" {
   chart      = "kube-prometheus-stack"
   namespace  = kubernetes_namespace.monitoring.metadata[0].name
   version    = "58.1.3"
-  timeout    = 600
+  timeout    = 900
+  wait       = true
+  cleanup_on_fail = true
 
   values = [
     templatefile("${path.module}/values.yaml", {
